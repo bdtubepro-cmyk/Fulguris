@@ -81,8 +81,11 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
                         contentTitle = context.getString(R.string.download_complete)
                         val filePath =
                             c.getString(c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI))
-                        contentText =
-                            filePath.substring(filePath.lastIndexOf('/') + 1, filePath.length)
+                        contentText = filePath?.let { it.substring(it.lastIndexOf('/') + 1) }
+                            ?: downloadHandler.iFilename
+                    } else {
+                        Timber.w("Download %d failed: status=%d reason=%d", id, status,
+                            c.getInt(c.getColumnIndex(DownloadManager.COLUMN_REASON)))
                     }
                     // Assume failure
                     //if (status == DownloadManager.STATUS_FAILED) {
@@ -182,7 +185,10 @@ class LightningDownloadListener     //Injector.getInjector(context).inject(this)
                     }
 
                     override fun onDenied(permission: String) {
-                        //TODO show message
+                        mActivity.snackbar(
+                            R.string.problem_location_download,
+                            if (mActivity.configPrefs.toolbarsBottom) Gravity.TOP else Gravity.BOTTOM
+                        )
                     }
                 })
         }

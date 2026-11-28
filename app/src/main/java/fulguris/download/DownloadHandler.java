@@ -270,7 +270,7 @@ public class DownloadHandler {
         String newMimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(Utils.guessFileExtension(iFilename));
         Timber.d("New mimetype: %s", newMimeType);
         request.setMimeType(newMimeType);
-        request.setDestinationUri(Uri.parse(Constants.FILE + location + iFilename));
+        applyDestination(request, location, iFilename);
         // let this downloaded file be scanned by MediaScanner - so that it can
         // show up in Gallery app, for example.
         request.setVisibleInDownloadsUi(true);
@@ -314,16 +314,8 @@ public class DownloadHandler {
                 });
         } else {
             Timber.d("Valid mimetype, attempting to download");
-            try {
-                iDownloadId = downloadManager.enqueue(request);
-            } catch (IllegalArgumentException e) {
-                // Probably got a bad URL or something
-                Timber.e(e,"Unable to enqueue request");
-                ba.showSnackbar( R.string.cannot_download);
-            } catch (SecurityException e) {
-                // TODO write a download utility that downloads files rather than rely on the system
-                // because the system can only handle Environment.getExternal... as a path
-                ba.showSnackbar( R.string.problem_location_download);
+            if (!enqueueRequest(ba, request, iFilename)) {
+                return;
             }
             showDownloadPendingSnackbar(ba, context.getString(R.string.download_pending) + ' ' + iFilename);
         }
@@ -414,7 +406,7 @@ public class DownloadHandler {
         String newMimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(Utils.guessFileExtension(iFilename));
         Timber.d("New mimetype: %s", newMimeType);
         request.setMimeType(newMimeType);
-        request.setDestinationUri(Uri.parse(Constants.FILE + location + iFilename));
+        applyDestination(request, location, iFilename);
 
         request.setVisibleInDownloadsUi(true);
         request.allowScanningByMediaScanner();
@@ -426,14 +418,8 @@ public class DownloadHandler {
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
 
         Timber.d("Valid mimetype, attempting to download with custom filename: %s", iFilename);
-        try {
-            iDownloadId = downloadManager.enqueue(request);
-        } catch (IllegalArgumentException e) {
-            Timber.e(e,"Unable to enqueue request");
-            ba.showSnackbar( R.string.cannot_download);
-        } catch (SecurityException e) {
-            Timber.e(e, "Download failed: cannot write to location");
-            ba.showSnackbar( R.string.problem_location_download);
+        if (!enqueueRequest(ba, request, iFilename)) {
+            return;
         }
         showDownloadPendingSnackbar(ba, context.getString(R.string.download_pending) + ' ' + iFilename);
 
@@ -449,6 +435,51 @@ public class DownloadHandler {
                         Timber.d("error saving download to database");
                     }
                 });
+        }
+    }
+
+    /**
+     * Apply the download destination to a request.
+     * The public Downloads folder goes through the DownloadManager API which works without legacy
+     * storage permissions on recent Android versions; other folders keep the file:// destination.
+     */
+    private static void applyDestination(@NonNull DownloadManager.Request request, @NonNull String location, @NonNull String filename) {
+        String publicDownloads = FileUtils.addNecessarySlashes(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getPath());
+        if (publicDownloads.equals(location)) {
+            try {
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+                return;
+            } catch (IllegalStateException e) {
+                Timber.e(e, "Public Downloads directory unavailable, using file destination");
+            }
+        }
+        request.setDestinationUri(Uri.parse(Constants.FILE + location + filename));
+    }
+
+    /**
+     * Enqueue a request. If the system refuses our destination we retry once in the public Downloads folder.
+     * Shows an error and returns false on failure so callers don't pretend a download started.
+     */
+    private boolean enqueueRequest(@NonNull WebBrowserActivity ba, @NonNull DownloadManager.Request request, @NonNull String filename) {
+        try {
+            iDownloadId = downloadManager.enqueue(request);
+            return true;
+        } catch (SecurityException e) {
+            Timber.e(e, "Download refused for chosen destination, retrying in public Downloads");
+            try {
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+                iDownloadId = downloadManager.enqueue(request);
+                return true;
+            } catch (Exception e2) {
+                Timber.e(e2, "Unable to enqueue request");
+                ba.showSnackbar(R.string.problem_location_download);
+                return false;
+            }
+        } catch (IllegalArgumentException e) {
+            Timber.e(e, "Unable to enqueue request");
+            ba.showSnackbar(R.string.cannot_download);
+            return false;
         }
     }
 
