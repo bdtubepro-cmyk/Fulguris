@@ -2521,6 +2521,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                         true
                     )
                 }
+                closePanels()
                 return true
             }
             R.id.action_reload -> {
