@@ -46,7 +46,6 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.webkit.WebView
-import com.jakewharton.threetenabp.AndroidThreeTen
 import dagger.hilt.android.HiltAndroidApp
 import fulguris.settings.Config
 import fulguris.settings.preferences.ConfigurationPreferences
@@ -186,7 +185,6 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
         plantTimberLogs()
         Timber.v("onCreate")
 
-        AndroidThreeTen.init(this);
 
         if (BuildConfig.DEBUG) {
             /*
