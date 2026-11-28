@@ -490,6 +490,13 @@ class WebPageClient(
             return
         }
 
+        // Facebook daily limit: no Facebook page once the daily time is used up
+        if (fulguris.utils.FacebookLimit.isLocked(url)) {
+            view.stopLoading()
+            view.loadDataWithBaseURL(null, fulguris.utils.FacebookLimit.lockedPageHtml(), "text/html", "UTF-8", null)
+            return
+        }
+
         // Keyword lock safety net for anything that went around our other checks
         if (fulguris.utils.KeywordBlocker.isBlocked(url)) {
             view.stopLoading()
@@ -876,6 +883,12 @@ class WebPageClient(
         // Delete all button on our history page
         if (url == "fulguris://clear-history") {
             webPageTab.showClearHistoryDialog()
+            return true
+        }
+
+        // Facebook daily limit: links and redirects to Facebook
+        if (request.isForMainFrame && fulguris.utils.FacebookLimit.isLocked(url)) {
+            view.loadDataWithBaseURL(null, fulguris.utils.FacebookLimit.lockedPageHtml(), "text/html", "UTF-8", null)
             return true
         }
 

@@ -3386,9 +3386,33 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iBinding.emptyTabsView.isVisible = true
     }
 
+    // Facebook daily limit: counts one second at a time while a Facebook page is on screen
+    private val fbLimitHandler = Handler(Looper.getMainLooper())
+    private val fbLimitTick = object : Runnable {
+        override fun run() {
+            try {
+                val view = tabsManager.currentTab?.webView
+                if (view != null && fulguris.utils.FacebookLimit.isFacebook(view.url)) {
+                    if (fulguris.utils.FacebookLimit.isLocked(view.url)) {
+                        view.loadDataWithBaseURL(null, fulguris.utils.FacebookLimit.lockedPageHtml(), "text/html", "UTF-8", null)
+                    } else {
+                        when (fulguris.utils.FacebookLimit.addSecond()) {
+                            1 -> android.widget.Toast.makeText(this@WebBrowserActivity, "Facebook: 5 minutes left today", android.widget.Toast.LENGTH_LONG).show()
+                            2 -> view.loadDataWithBaseURL(null, fulguris.utils.FacebookLimit.lockedPageHtml(), "text/html", "UTF-8", null)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Facebook limit tick failed")
+            }
+            fbLimitHandler.postDelayed(this, 1000)
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         Timber.d("onPause")
+        fbLimitHandler.removeCallbacks(fbLimitTick)
 
         // In PiP mode, only pause non-current tabs so video keeps playing
         val inPip = isPipRequested ||
@@ -3665,6 +3689,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         updateConfigurationSharedPreferences()
         super.onResume()
         Timber.d("onResume")
+        fbLimitHandler.removeCallbacks(fbLimitTick)
+        fbLimitHandler.postDelayed(fbLimitTick, 1000)
         // Check if some settings changes require application restart
         if (swapBookmarksAndTabs != userPreferences.bookmarksAndTabsSwapped
                 || analytics != userPreferences.analytics

@@ -1373,6 +1373,13 @@ class WebPageTab(
      */
     fun loadUrl(aUrl: String, onLoadComplete: (() -> Unit)? = null) {
 
+        // Facebook daily limit: Facebook is not even requested once the time is used up
+        if (fulguris.utils.FacebookLimit.isLocked(aUrl)) {
+            webView?.loadDataWithBaseURL(null, fulguris.utils.FacebookLimit.lockedPageHtml(), "text/html", "UTF-8", null)
+            onLoadComplete?.invoke()
+            return
+        }
+
         // Keyword lock: blocked searches are not even sent out
         if (fulguris.utils.KeywordBlocker.isBlocked(aUrl)) {
             webView?.loadDataWithBaseURL(null, fulguris.utils.KeywordBlocker.blockedPageHtml(), "text/html", "UTF-8", null)
