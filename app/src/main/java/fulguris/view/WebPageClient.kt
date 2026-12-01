@@ -213,6 +213,11 @@ class WebPageClient(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         Timber.v("$ihs : shouldInterceptRequest - ${if (request.isForMainFrame) "Main frame" else "Resource"} - ${request.url}")
 
+        // Blocked preview host inside a page (for example an iframe): return an empty answer
+        if (!request.isForMainFrame && fulguris.utils.KeywordBlocker.isBlockedHost(request.url.host)) {
+            return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+        }
+
         // First, check if ad blocker blocks this request (returns dummy response if blocked, null if not)
         val response = adBlock.shouldBlock(request, currentUrl)
         val wasBlocked = response != null

@@ -36,10 +36,20 @@ object KeywordBlocker {
         "archive.is", "cdn.ampproject.org"
     )
 
+    /** Blocked exact hosts (and anything under them). The main sites stay open. */
+    private val BLOCKED_HOSTS = listOf("dda.omnidevicelab.google")
+
+    fun isBlockedHost(host: String?): Boolean {
+        if (host.isNullOrEmpty()) return false
+        val h = host.lowercase()
+        return BLOCKED_HOSTS.any { h == it || h.endsWith("." + it) }
+    }
+
     /** Sites used to get around the blocking: proxies, VPN pages, translate/cache/archive tricks, bare IP addresses. */
     fun isBypassSite(url: String): Boolean {
         return try {
             val host = Uri.parse(url).host?.lowercase() ?: return false
+            if (isBlockedHost(host)) return true
             if (BYPASS_HOSTS.any { host == it || host.endsWith("." + it) }) return true
             if (BYPASS_WORDS.any { host.contains(it) }) return true
             if (host.endsWith(".onion")) return true
