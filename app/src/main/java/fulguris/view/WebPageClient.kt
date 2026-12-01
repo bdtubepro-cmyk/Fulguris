@@ -891,6 +891,12 @@ class WebPageClient(
             return true
         }
 
+        // Plus card on our home page: ask for a new website address
+        if (url == "fulguris://add-bookmark") {
+            webPageTab.showAddBookmarkDialog()
+            return true
+        }
+
         // Facebook daily limit: links and redirects to Facebook
         if (request.isForMainFrame && fulguris.utils.FacebookLimit.isLocked(url)) {
             view.loadDataWithBaseURL(null, fulguris.utils.FacebookLimit.lockedPageHtml(), "text/html", "UTF-8", null)
